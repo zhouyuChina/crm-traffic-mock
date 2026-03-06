@@ -1,0 +1,19 @@
+{
+  "name": "idle",
+  "description": "空闲场景：所有坐席待机，无通话",
+  "duration": 9999,
+  "loop": false,
+  "peers": [
+    { "extension": "1001", "name": "張三", "status": "idle" },
+    { "extension": "1002", "name": "李四", "status": "idle" },
+    { "extension": "1003", "name": "王五", "status": "offline" },
+    { "extension": "1004", "name": "趙六", "status": "idle" }
+  ],
+  "timeline": [
+    {
+      "at": 0,
+      "curcall_in": null,
+      "curcall_out": null
+    }
+  ]
+}
