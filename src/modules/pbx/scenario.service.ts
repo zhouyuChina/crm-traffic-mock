@@ -73,6 +73,45 @@ export class ScenarioService implements OnModuleInit {
     return Array.from(this.scenarios.keys());
   }
 
+  /** 获取指定场景的完整配置 */
+  getScenarioConfig(name: string): ScenarioConfig | null {
+    return this.scenarios.get(name) ?? null;
+  }
+
+  /** 更新指定场景配置 */
+  updateScenario(name: string, config: ScenarioConfig): boolean {
+    if (!this.scenarios.has(name)) return false;
+    this.scenarios.set(name, config);
+    // 如果更新的是当前场景，重置计时器
+    if (this.currentScenarioName === name) {
+      this.scenarioStartTime = Date.now();
+    }
+    return true;
+  }
+
+  /** 新建场景 */
+  createScenario(config: ScenarioConfig): boolean {
+    if (this.scenarios.has(config.name)) return false;
+    this.scenarios.set(config.name, config);
+    return true;
+  }
+
+  /** 删除场景 */
+  deleteScenario(name: string): boolean {
+    if (!this.scenarios.has(name)) return false;
+    if (this.currentScenarioName === name) return false; // 不允许删除当前场景
+    this.scenarios.delete(name);
+    return true;
+  }
+
+  /** 获取全局配置 */
+  getGlobalConfig() {
+    return {
+      responseDelay: this.configService.get<number>('responseDelay', 0),
+      logRequests: this.configService.get<boolean>('logRequests', true),
+    };
+  }
+
   /** 获取场景运行的经过秒数 */
   private getElapsedSeconds(): number {
     return (Date.now() - this.scenarioStartTime) / 1000;

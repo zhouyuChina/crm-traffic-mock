@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CRM Traffic Mock - 管理面板</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f7fa; color: #333; }
+    .container { max-width: 960px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 22px; margin-bottom: 20px; color: #1a1a1a; }
+    .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .card h2 { font-size: 16px; margin-bottom: 12px; color: #555; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+    .row { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    label { font-size: 14px; color: #666; min-width: 80px; }
+    select, input, button { font-size: 14px; padding: 6px 12px; border: 1px solid #ddd; border-radius: 4px; outline: none; }
+    select:focus, input:focus { border-color: #4a90d9; }
+    input[type="number"] { width: 100px; }
+    input[type="text"] { width: 160px; }
+    button { background: #4a90d9; color: #fff; border: none; cursor: pointer; padding: 6px 16px; border-radius: 4px; }
+    button:hover { background: #357abd; }
+    button.secondary { background: #6c757d; }
+    button.secondary:hover { background: #5a6268; }
+    button.danger { background: #dc3545; }
+    button.danger:hover { background: #c82333; }
+    button.success { background: #28a745; }
+    button.success:hover { background: #218838; }
+    .status-bar { display: flex; gap: 20px; align-items: center; font-size: 14px; }
+    .status-bar .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; color: #fff; }
+    .badge-green { background: #28a745; }
+    .badge-blue { background: #007bff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f9fa; color: #666; font-weight: 600; }
+    .toast { position: fixed; top: 20px; right: 20px; padding: 10px 20px; border-radius: 6px; color: #fff; font-size: 14px; z-index: 999; opacity: 0; transition: opacity 0.3s; }
+    .toast.show { opacity: 1; }
+    .toast.ok { background: #28a745; }
+    .toast.err { background: #dc3545; }
+    .peer-status { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .peer-status.idle { background: #28a745; }
+    .peer-status.offline { background: #dc3545; }
+    .peer-status.ringing { background: #6f42c1; }
+    .peer-status.in_call { background: #007bff; }
+    .peer-status.disconnected { background: #999; }
+    .timeline-item { background: #f8f9fa; border: 1px solid #eee; border-radius: 6px; padding: 12px; margin-bottom: 8px; }
+    .timeline-item .row { margin-bottom: 6px; }
+    .actions { display: flex; gap: 8px; margin-top: 8px; }
+    #previewFrame { border: 1px solid #ddd; border-radius: 4px; width: 100%; height: 200px; background: #fff; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>CRM Traffic Mock - 管理面板</h1>
+
+  <!-- 状态概览 -->
+  <div class="card">
+    <h2>服务状态</h2>
+    <div class="status-bar">
+      <span>当前场景: <strong id="curScenario">-</strong></span>
+      <span>请求总数: <span class="badge badge-blue" id="totalReqs">0</span></span>
+      <span>响应延迟: <span id="curDelay">0</span>ms</span>
+    </div>
+  </div>
+
+  <!-- 场景切换 -->
+  <div class="card">
+    <h2>场景切换</h2>
+    <div class="row">
+      <label>选择场景</label>
+      <select id="scenarioSelect"></select>
+      <button onclick="switchScenario()">切换</button>
+    </div>
+  </div>
+
+  <!-- 坐席配置 -->
+  <div class="card">
+    <h2>坐席配置</h2>
+    <table id="peersTable">
+      <thead><tr><th>分机号</th><th>姓名</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="actions">
+      <button class="success" onclick="addPeer()">添加坐席</button>
+    </div>
+  </div>
+
+  <!-- 通话配置 -->
+  <div class="card">
+    <h2>通话配置</h2>
+    <div class="row">
+      <label>通话类型</label>
+      <select id="callType">
+        <option value="curcall_in">来电</option>
+        <option value="curcall_out">去电</option>
+      </select>
+    </div>
+    <div id="callConfig">
+      <div class="row">
+        <label>分机号</label>
+        <input type="text" id="callExt" placeholder="1001">
+        <label>被叫号码</label>
+        <input type="text" id="callNumber" placeholder="0912345678">
+      </div>
+      <div class="row">
+        <label>通话时长</label>
+        <input type="text" id="callDuration" placeholder="00:00:00" value="00:00:00">
+        <label>状态</label>
+        <select id="callStatus">
+          <option value="振鈴">振铃</option>
+          <option value="通話中">通话中</option>
+          <option value="已掛斷">已挂断</option>
+        </select>
+      </div>
+      <div class="row">
+        <label></label>
+        <button onclick="setCallNull()">设为无通话</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 场景参数 -->
+  <div class="card">
+    <h2>场景参数</h2>
+    <div class="row">
+      <label>场景时长(秒)</label>
+      <input type="number" id="scenDuration" min="1" value="30">
+      <label>循环播放</label>
+      <select id="scenLoop">
+        <option value="true">是</option>
+        <option value="false">否</option>
+      </select>
+      <label>响应延迟(ms)</label>
+      <input type="number" id="scenDelay" min="0" value="0">
+    </div>
+  </div>
+
+  <!-- 时间线编辑 -->
+  <div class="card">
+    <h2>时间线</h2>
+    <div id="timelineList"></div>
+    <div class="actions">
+      <button class="success" onclick="addTimelineNode()">添加节点</button>
+    </div>
+  </div>
+
+  <!-- 保存 -->
+  <div class="card">
+    <div class="row">
+      <button onclick="saveScenario()" style="font-size:16px;padding:10px 32px;">保存当前场景配置</button>
+      <button class="secondary" onclick="loadConfig()">刷新</button>
+    </div>
+  </div>
+
+  <!-- 预览 -->
+  <div class="card">
+    <h2>接口预览</h2>
+    <div class="row">
+      <button class="secondary" onclick="preview('/modules/get_peer_status.php')">坐席状态</button>
+      <button class="secondary" onclick="preview('/modules/cc_monitor/get_curcall_in.php')">当前来电</button>
+      <button class="secondary" onclick="preview('/modules/cc_monitor/get_curcall_out.php')">当前去电</button>
+    </div>
+    <iframe id="previewFrame" sandbox="allow-same-origin"></iframe>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const API = '';
+let config = null;
+
+function toast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show ' + (ok ? 'ok' : 'err');
+  setTimeout(() => el.className = 'toast', 2000);
+}
+
+async function api(path, opts) {
+  const res = await fetch(API + path, opts);
+  return res.json();
+}
+
+async function loadConfig() {
+  config = await api('/mock/config');
+  renderStatus();
+  renderScenarioSelect();
+  renderCurrentScenario();
+}
+
+function renderStatus() {
+  document.getElementById('curScenario').textContent = config.currentScenario;
+  document.getElementById('curDelay').textContent = config.global.responseDelay;
+  // 获取请求计数
+  api('/mock/status').then(s => {
+    document.getElementById('totalReqs').textContent = s.totalRequests;
+  });
+}
+
+function renderScenarioSelect() {
+  const sel = document.getElementById('scenarioSelect');
+  sel.innerHTML = '';
+  for (const name of Object.keys(config.scenarios)) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name + ' - ' + config.scenarios[name].description;
+    if (name === config.currentScenario) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
+
+function renderCurrentScenario() {
+  const scen = config.scenarios[config.currentScenario];
+  if (!scen) return;
+
+  // 场景参数
+  document.getElementById('scenDuration').value = scen.duration;
+  document.getElementById('scenLoop').value = String(scen.loop ?? false);
+  document.getElementById('scenDelay').value = config.global.responseDelay;
+
+  // 坐席表
+  renderPeersTable(scen.peers);
+
+  // 时间线
+  renderTimeline(scen.timeline);
+}
+
+function renderPeersTable(peers) {
+  const tbody = document.querySelector('#peersTable tbody');
+  tbody.innerHTML = '';
+  peers.forEach((p, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" value="${p.extension}" onchange="updatePeer(${i},'extension',this.value)" style="width:80px"></td>
+      <td><input type="text" value="${p.name}" onchange="updatePeer(${i},'name',this.value)" style="width:100px"></td>
+      <td>
+        <span class="peer-status ${p.status}"></span>
+        <select onchange="updatePeer(${i},'status',this.value)">
+          <option value="idle" ${p.status === 'idle' ? 'selected' : ''}>待机</option>
+          <option value="offline" ${p.status === 'offline' ? 'selected' : ''}>离线</option>
+          <option value="ringing" ${p.status === 'ringing' ? 'selected' : ''}>振铃</option>
+          <option value="in_call" ${p.status === 'in_call' ? 'selected' : ''}>通话中</option>
+          <option value="disconnected" ${p.status === 'disconnected' ? 'selected' : ''}>断线</option>
+        </select>
+      </td>
+      <td><button class="danger" onclick="removePeer(${i})">删除</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updatePeer(idx, field, val) {
+  const scen = config.scenarios[config.currentScenario];
+  scen.peers[idx][field] = val;
+}
+
+function addPeer() {
+  const scen = config.scenarios[config.currentScenario];
+  const ext = String(1001 + scen.peers.length);
+  scen.peers.push({ extension: ext, name: '新坐席', status: 'idle' });
+  renderPeersTable(scen.peers);
+}
+
+function removePeer(idx) {
+  const scen = config.scenarios[config.currentScenario];
+  scen.peers.splice(idx, 1);
+  renderPeersTable(scen.peers);
+}
+
+function renderTimeline(timeline) {
+  const list = document.getElementById('timelineList');
+  list.innerHTML = '';
+  timeline.forEach((node, i) => {
+    const div = document.createElement('div');
+    div.className = 'timeline-item';
+
+    const peerOverrides = node.peers ? Object.entries(node.peers).map(([k, v]) => `${k}=${v}`).join(', ') : '无';
+    const callIn = node.curcall_in ? `${node.curcall_in.extension} <- ${node.curcall_in.calledNumber} (${node.curcall_in.status})` : '无';
+    const callOut = node.curcall_out ? `${node.curcall_out.extension} -> ${node.curcall_out.calledNumber} (${node.curcall_out.status})` : '无';
+
+    div.innerHTML = `
+      <div class="row">
+        <label>时间(秒)</label>
+        <input type="number" value="${node.at}" min="0" onchange="updateTimeline(${i},'at',Number(this.value))" style="width:80px">
+        <label>坐席覆盖</label>
+        <span style="font-size:13px;color:#666">${peerOverrides}</span>
+      </div>
+      <div class="row">
+        <label>来电</label>
+        <span style="font-size:13px;color:#666">${callIn}</span>
+        <label>去电</label>
+        <span style="font-size:13px;color:#666">${callOut}</span>
+      </div>
+      <div class="row">
+        <button class="secondary" onclick="editTimelineNode(${i})" style="font-size:12px;padding:4px 10px;">编辑</button>
+        <button class="danger" onclick="removeTimelineNode(${i})" style="font-size:12px;padding:4px 10px;">删除</button>
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function updateTimeline(idx, field, val) {
+  const scen = config.scenarios[config.currentScenario];
+  scen.timeline[idx][field] = val;
+}
+
+function addTimelineNode() {
+  const scen = config.scenarios[config.currentScenario];
+  const lastAt = scen.timeline.length > 0 ? scen.timeline[scen.timeline.length - 1].at : 0;
+  scen.timeline.push({ at: lastAt + 5, curcall_in: null, curcall_out: null });
+  renderTimeline(scen.timeline);
+}
+
+function removeTimelineNode(idx) {
+  const scen = config.scenarios[config.currentScenario];
+  scen.timeline.splice(idx, 1);
+  renderTimeline(scen.timeline);
+}
+
+function editTimelineNode(idx) {
+  const scen = config.scenarios[config.currentScenario];
+  const node = scen.timeline[idx];
+
+  // 弹窗编辑（使用 prompt 简化实现）
+  const peerKeys = scen.peers.map(p => p.extension);
+  const peerOverrides = {};
+
+  for (const ext of peerKeys) {
+    const current = node.peers?.[ext] || '';
+    const val = prompt(`坐席 ${ext} 的状态 (idle/offline/ringing/in_call/disconnected，留空不覆盖):`, current);
+    if (val && val.trim()) {
+      peerOverrides[ext] = val.trim();
+    }
+  }
+
+  node.peers = Object.keys(peerOverrides).length > 0 ? peerOverrides : undefined;
+
+  const hasCallIn = confirm('该节点是否有来电？');
+  if (hasCallIn) {
+    const ext = prompt('来电分机号:', node.curcall_in?.extension || peerKeys[0] || '1001');
+    const num = prompt('来电号码:', node.curcall_in?.calledNumber || '0912345678');
+    const dur = prompt('通话时长:', node.curcall_in?.duration || '00:00:00');
+    const st = prompt('状态 (振鈴/通話中/已掛斷):', node.curcall_in?.status || '振鈴');
+    node.curcall_in = { extension: ext, calledNumber: num, duration: dur, status: st };
+  } else {
+    node.curcall_in = null;
+  }
+
+  const hasCallOut = confirm('该节点是否有去电？');
+  if (hasCallOut) {
+    const ext = prompt('去电分机号:', node.curcall_out?.extension || peerKeys[0] || '1001');
+    const num = prompt('去电号码:', node.curcall_out?.calledNumber || '0912345678');
+    const dur = prompt('通话时长:', node.curcall_out?.duration || '00:00:00');
+    const st = prompt('状态 (振鈴/通話中/已掛斷):', node.curcall_out?.status || '通話中');
+    node.curcall_out = { extension: ext, calledNumber: num, duration: dur, status: st };
+  } else {
+    node.curcall_out = null;
+  }
+
+  renderTimeline(scen.timeline);
+}
+
+function setCallNull() {
+  // 快捷将当前时间线的第一个节点通话设为 null
+  toast('请通过时间线编辑来设置通话数据', false);
+}
+
+async function switchScenario() {
+  const name = document.getElementById('scenarioSelect').value;
+  const res = await api('/mock/scenario', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  toast(res.message, res.success);
+  if (res.success) {
+    config.currentScenario = name;
+    renderStatus();
+    renderCurrentScenario();
+  }
+}
+
+async function saveScenario() {
+  const name = config.currentScenario;
+  const scen = config.scenarios[name];
+
+  // 更新场景参数
+  scen.duration = Number(document.getElementById('scenDuration').value);
+  scen.loop = document.getElementById('scenLoop').value === 'true';
+
+  const res = await api('/mock/scenarios/' + encodeURIComponent(name), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(scen),
+  });
+  toast(res.message, res.success);
+}
+
+function preview(path) {
+  document.getElementById('previewFrame').src = path;
+}
+
+// 初始加载
+loadConfig();
+// 每 5 秒刷新状态
+setInterval(() => {
+  api('/mock/status').then(s => {
+    document.getElementById('totalReqs').textContent = s.totalRequests;
+  });
+}, 5000);
+</script>
+</body>
+</html>
