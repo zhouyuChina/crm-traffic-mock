@@ -1,9 +1,13 @@
 import { Controller, Get, Post, Put, Delete, Body, Query, Param, HttpException, HttpStatus } from '@nestjs/common';
 import { MockAdminService } from './mock-admin.service.js';
+import { TrafficGeneratorService } from './traffic-generator.service.js';
 
 @Controller('mock')
 export class MockAdminController {
-  constructor(private readonly mockAdminService: MockAdminService) {}
+  constructor(
+    private readonly mockAdminService: MockAdminService,
+    private readonly trafficGenerator: TrafficGeneratorService,
+  ) {}
 
   /**
    * 获取当前 Mock 服务状态
@@ -80,5 +84,44 @@ export class MockAdminController {
   @Delete('scenarios/:name')
   deleteScenario(@Param('name') name: string) {
     return this.mockAdminService.deleteScenario(name);
+  }
+
+  /**
+   * 获取流量生成器状态
+   * GET /mock/traffic
+   */
+  @Get('traffic')
+  getTrafficStatus() {
+    return this.trafficGenerator.getStatus();
+  }
+
+  /**
+   * 启动流量生成器
+   * POST /mock/traffic/start  { "intervalMs": 1000 }
+   */
+  @Post('traffic/start')
+  startTraffic(@Body('intervalMs') intervalMs?: number) {
+    this.trafficGenerator.start(intervalMs);
+    return this.trafficGenerator.getStatus();
+  }
+
+  /**
+   * 停止流量生成器
+   * POST /mock/traffic/stop
+   */
+  @Post('traffic/stop')
+  stopTraffic() {
+    this.trafficGenerator.stop();
+    return this.trafficGenerator.getStatus();
+  }
+
+  /**
+   * 更新流量生成器配置
+   * PUT /mock/traffic  { "intervalMs": 500, "endpoints": [...] }
+   */
+  @Put('traffic')
+  updateTraffic(@Body() opts: Record<string, any>) {
+    this.trafficGenerator.updateConfig(opts);
+    return this.trafficGenerator.getStatus();
   }
 }

@@ -26,7 +26,7 @@ npm run build && npm run start:prod
 
 启动后访问：
 - PBX Mock 接口：`http://localhost:3001/modules/`
-- 管理接口：`http://localhost:3001/mock/`
+- 管理接口：`http://localhost:3001/mock/`·
 
 ## 环境变量
 

@@ -73,6 +73,25 @@
     </div>
   </div>
 
+  <!-- 流量生成器 -->
+  <div class="card">
+    <h2>流量生成器</h2>
+    <div class="row">
+      <label>状态</label>
+      <span id="trafficStatus" style="font-weight:600">已停止</span>
+      <span style="font-size:13px;color:#888">已发送: <span id="trafficCount">0</span> 个请求</span>
+    </div>
+    <div class="row">
+      <label>频率(ms)</label>
+      <input type="number" id="trafficInterval" min="100" step="100" value="1000" style="width:120px">
+      <button class="success" onclick="startTraffic()">启动</button>
+      <button class="danger" onclick="stopTraffic()">停止</button>
+    </div>
+    <div class="row" style="font-size:12px;color:#888">
+      每隔指定毫秒数，自动请求坐席状态、来电、去电接口，产生流量供插件抓取
+    </div>
+  </div>
+
   <!-- 坐席配置 -->
   <div class="card">
     <h2>坐席配置</h2>
@@ -410,6 +429,51 @@ setInterval(() => {
     document.getElementById('totalReqs').textContent = s.totalRequests;
   });
 }, 5000);
+
+// 前端流量生成器（浏览器发请求，插件才能抓取）
+let trafficTimer = null;
+let trafficCount = 0;
+const trafficEndpoints = [
+  '/modules/get_peer_status.php',
+  '/modules/cc_monitor/get_curcall_in.php',
+  '/modules/cc_monitor/get_curcall_out.php',
+];
+
+function updateTrafficUI() {
+  const running = trafficTimer !== null;
+  document.getElementById('trafficStatus').textContent = running ? '运行中' : '已停止';
+  document.getElementById('trafficStatus').style.color = running ? '#28a745' : '#dc3545';
+  document.getElementById('trafficCount').textContent = trafficCount;
+}
+
+function startTraffic() {
+  if (trafficTimer) return;
+  const intervalMs = Number(document.getElementById('trafficInterval').value) || 1000;
+  trafficCount = 0;
+
+  trafficTimer = setInterval(() => {
+    for (const ep of trafficEndpoints) {
+      fetch(ep).then(() => {
+        trafficCount++;
+        updateTrafficUI();
+      }).catch(() => {});
+    }
+  }, intervalMs);
+
+  updateTrafficUI();
+  toast('流量生成器已启动');
+}
+
+function stopTraffic() {
+  if (trafficTimer) {
+    clearInterval(trafficTimer);
+    trafficTimer = null;
+  }
+  updateTrafficUI();
+  toast('流量生成器已停止');
+}
+
+updateTrafficUI();
 </script>
 </body>
 </html>
